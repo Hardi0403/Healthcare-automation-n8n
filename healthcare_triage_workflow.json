@@ -1,0 +1,56 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "patient-intake",
+        "options": {}
+      },
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [100, 200]
+    },
+    {
+      "parameters": {
+        "jsCode": "for (const item of $input.all()) {\n  item.json.phone = item.json.phone.replace(/\\D/g,'');\n  item.json.receivedAt = new Date().toISOString();\n}\nreturn $input.all();"
+      },
+      "name": "Clean Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 1,
+      "position": [300, 200]
+    },
+    {
+      "parameters": {
+        "model": "gpt-4o",
+        "prompt": "Analyze this patient intake text. Return a JSON object with 'urgency_score' (1-10) and 'summary': {{ $json.body }}"
+      },
+      "name": "AI Triage Engine",
+      "type": "n8n-nodes-base.openAi",
+      "typeVersion": 1,
+      "position": [500, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.urgency_score }}",
+              "operation": "larger",
+              "value2": 7
+            }
+          ]
+        }
+      },
+      "name": "Check Urgency",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [700, 200]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Clean Data", "index": 0 }]] },
+    "Clean Data": { "main": [[{ "node": "AI Triage Engine", "index": 0 }]] },
+    "AI Triage Engine": { "main": [[{ "node": "Check Urgency", "index": 0 }]] }
+  }
+}
